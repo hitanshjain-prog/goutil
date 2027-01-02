@@ -14,8 +14,63 @@ user-visible changes, so a release only has to rename `[Unreleased]` to the new 
 
 ### Fixed
 
+- **`dump`** printed one element more than `MaxElementsNum` because the loop stopped at `i > MaxElementsNum`; it stops at the limit (`i >=`) now
+  ([#552](https://github.com/gookit/goutil/pull/552)).
+- **`cmdr.Runner.TaskIDs`** returned the IDs in map iteration order; it returns them in the order the tasks were added now, once for a repeated ID
+  ([#551](https://github.com/gookit/goutil/pull/551)).
+- **`cmdr.Runner.AddCmdline`** split the line with the plain cmdline parser, so `$VAR` and `${VAR|def}` were not expanded like `NewCmdline` does. The task is built with `NewCmdline` now
+  ([#550](https://github.com/gookit/goutil/pull/550)).
+- **`cflag.WrapColorForCode`** used a greedy regexp from the first to the last backtick, so `` `a` or `b` `` became one span and a multi-backtick span leaked. Each backtick span is colored on its own now
+  ([#549](https://github.com/gookit/goutil/pull/549)).
+- **`fsutil.FindInParentDirs`/`FindAllInParentDirs`/`SearchNameUpx`** used the start path unchanged, so a trailing separator made `filepath.Dir` stay in the same dir and missed the parent. The path is cleaned first now
+  ([#548](https://github.com/gookit/goutil/pull/548)).
+- **`testutil.MockEnvValue`/`MockEnvValues`** could not restore an empty value (it was unset), set a variable that did not exist to empty, and did not restore when the callback panicked. Restore uses `LookupEnv` and a defer now
+  ([#547](https://github.com/gookit/goutil/pull/547)).
+- **`cliutil.NewTableBuilder`** shared one default `TableStyle`, so changing a builder's border or colors changed every later table. Each builder gets its own `DefaultStyle()` now
+  ([#546](https://github.com/gookit/goutil/pull/546)).
+- **`httpreq.Client`** applied its default headers with `Header.Set`, overwriting the headers already set on the request. Existing request headers are kept now
+  ([#545](https://github.com/gookit/goutil/pull/545)).
+- **`httpreq.Client.SendWithOpt`** checked only the `http` prefix to decide a URL is absolute, so a relative path such as `httpbin/get` skipped the base URL. It uses `strutil.IsHttpURL` now
+  ([#544](https://github.com/gookit/goutil/pull/544)).
+- **`textscan`** treated a triple-quoted value that ends on the same line (`k = """abc"""`) as the start of a multi-line value and swallowed the next line. That form is read as a one-line value now
+  ([#543](https://github.com/gookit/goutil/pull/543)).
+- **`httpreq.Client.SendRequest`** panicked when the option was nil. A nil option uses a new default option now
+  ([#542](https://github.com/gookit/goutil/pull/542)).
+- **`process.Exists`** on Windows reported a process that had already exited as running while another handle kept the process object open. It checks the exit code (`STILL_ACTIVE`) now
+  ([#541](https://github.com/gookit/goutil/pull/541)).
+- **`process.Exists`** on macOS returned false for a process owned by another user (`EPERM`) and for `pid <= 0` (process groups). `EPERM` counts as existing and invalid pids return false now
+  ([#540](https://github.com/gookit/goutil/pull/540)).
+- **`arrutil.DeleteFunc`** (the go < 1.21 fallback) skipped the copy for the first kept element, so deleting the first element returned the wrong list. The first element is copied now
+  ([#539](https://github.com/gookit/goutil/pull/539)).
+- **`maputil.SetByPath`/`Data.SetByPath`** built the wrong structure when an indexed top key (`list[0]`) was set on an empty map, because `MakeByKeys` does not parse the index. It goes through `SetByKeys` now
+  ([#538](https://github.com/gookit/goutil/pull/538)).
+- **`maputil.Data.Sub`/`AnyMap`/`StringMap`** only handled `map[string]any`, `map[string]string` and `SMap`, so `Data` and other map types such as `map[string]int` or `map[any]any` gave no result. They convert with `TryAnyMap`/`ToStringMap` now
+  ([#537](https://github.com/gookit/goutil/pull/537)).
+- **`cliutil.ReadFirstByte`/`ReadFirstRune`** wrapped `Input` in a `bufio.Reader` that could read ahead, losing the following piped lines. The whole line is read without read-ahead now
+  ([#536](https://github.com/gookit/goutil/pull/536)).
+- **`errorx.ErrorM`/`Errors`** did not implement `Unwrap() []error`, so `errors.Is`/`errors.As` could not find the wrapped errors. `ErrorM` unwraps in name order and `Errors` returns its list now
+  ([#535](https://github.com/gookit/goutil/pull/535)).
+- **`errorx.WithStack`/`Traced`/`Stacked`** dropped the original error, so `errors.Is`/`errors.As` could not match it. The source error is kept for `Unwrap` and is not printed twice now
+  ([#534](https://github.com/gookit/goutil/pull/534)).
+- **`termenv.RevertColorSupport`** set `noColor` from `NO_COLOR == ""` instead of `NO_COLOR != ""`, inverting the flag after revert. It reads the variable like init now
+  ([#533](https://github.com/gookit/goutil/pull/533)).
+- **`strutil`** text boundaries (`Truncate`/`Utf8Split`/`WidthWrap`) could split an emoji from its skin tone modifier. Modifiers `U+1F3FB`-`U+1F3FF` are kept with their base like spacing marks now
+  ([#532](https://github.com/gookit/goutil/pull/532)).
+- **`byteutil.AppendAny`/`ToBytes` and `strutil.ToString`** panicked when a nil pointer implemented `Stringer` or `error` with a method that does not accept nil (e.g. `(*time.Time)(nil)`). Nil pointers are handled with `fmt` semantics now
+  ([#531](https://github.com/gookit/goutil/pull/531)).
+- **`secutil.AesCrypt.Config`** changed the config but kept the key and IV built by the first `Init`, so later calls used the old config. `Config` resets the init flag now
+  ([#530](https://github.com/gookit/goutil/pull/530)).
 - **`arrutil.Contains`** missed numeric matches in mixed lists such as `[]any{"pending", 42}`.
-  It now skips elements that cannot be converted to a number when looking for a numeric value.
+  It now skips elements that cannot be converted to a number when looking for a numeric value
+  ([#529](https://github.com/gookit/goutil/pull/529)).
+- **`mathutil.ToInt`** checked integer inputs against `MaxInt32`/`MinInt32` even on 64-bit platforms, while string and float inputs already used the full `int` range. Integer inputs use `MaxInt`/`MinInt` now
+  ([#528](https://github.com/gookit/goutil/pull/528)).
+- **`strutil.MatchNodePath`** replaced the custom separator with `/` before `path.Match`, which broke wildcards that should match a literal `/` inside a node and character classes containing `/`. Literal slashes and custom separators are handled separately now
+  ([#527](https://github.com/gookit/goutil/pull/527)).
+- **`finder`** silently ignored an unknown rule name (`exst:.go`) and `Err()` did not report rule errors after another include or a find. Invalid rules return an error and it is kept until `Reset` now
+  ([#526](https://github.com/gookit/goutil/pull/526)).
+- **`strutil.Split`** trimmed and filtered the `strings.Split` result in place and returns `nil` for an all-empty input, instead of allocating a second slice
+  ([#525](https://github.com/gookit/goutil/pull/525)).
 - **`cflag`** required options were only checked by `Value.String() == ""`, so a required `int`, `bool` or other non-string option was never reported missing when it was not set, and an empty text was not enough to tell. Required options use whether the flag was set and its zero value now, so `--opt=0`/`--opt=false` count as given while `--opt=` for a string still fails
   ([#524](https://github.com/gookit/goutil/pull/524)).
 - **`httpreq.Client`** `Post`/`Put` chose the body encoding from an empty option `Content-Type` instead of the client's default header, so a client created with `application/json` sent a form-encoded body. `AnyBody` uses the client's default `Content-Type` when the option has none now, while an option-level type still wins
