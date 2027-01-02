@@ -129,9 +129,9 @@ func (mf *BodyMatchers) Apply(el Elem) bool {
 	}
 	_ = file.Close()
 
-	// apply matchers
+	// A matcher may read from or write to its buffer, so each one gets its own copy.
 	for _, fl := range mf.Matchers {
-		if !fl.Apply(el.Path(), buf) {
+		if !fl.Apply(el.Path(), bytes.NewBuffer(append([]byte(nil), buf.Bytes()...))) {
 			return false
 		}
 	}
